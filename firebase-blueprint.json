@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "MerchantProfile": {
+      "title": "MerchantProfile",
+      "description": "Merchant account configuration, UPI details, webhook endpoint, and onboarding state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this merchant profile." },
+        "merchantId": { "type": "string", "description": "Unique merchant identifier (e.g., PV-MER-102458)." },
+        "businessName": { "type": "string", "description": "Legal or trading business/website name." },
+        "displayName": { "type": "string", "description": "Public merchant display name." },
+        "websiteUrl": { "type": "string", "description": "Merchant website URL." },
+        "businessEmail": { "type": "string", "description": "Merchant contact email." },
+        "contactNumber": { "type": "string", "description": "Merchant phone number." },
+        "upiId": { "type": "string", "description": "Merchant UPI ID / VPA." },
+        "upiDisplayName": { "type": "string", "description": "Account holder name for UPI QR." },
+        "bankName": { "type": "string", "description": "Optional bank name." },
+        "accountLastFour": { "type": "string", "description": "Optional bank account last 4 digits." },
+        "webhookUrl": { "type": "string", "description": "Optional HTTPS webhook endpoint URL." },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "PAUSED"] },
+        "integrationStatus": { "type": "string", "enum": ["NOT_CONNECTED", "KEYS_GENERATED", "DEVICE_LINKED", "CONNECTED"] },
+        "setupCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "merchantId", "accountStatus", "integrationStatus", "setupCompleted", "createdAt", "updatedAt"]
+    },
+    "ApiCredential": {
+      "title": "ApiCredential",
+      "description": "Public API key and SHA-256 hashed secret credentials. Raw secret keys are never persisted.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "merchantId": { "type": "string" },
+        "label": { "type": "string" },
+        "environment": { "type": "string", "enum": ["LIVE", "TEST"] },
+        "publicKey": { "type": "string" },
+        "secretKeyPrefix": { "type": "string" },
+        "secretKeyHash": { "type": "string" },
+        "webhookSecretPrefix": { "type": "string" },
+        "webhookSecretHash": { "type": "string" },
+        "deviceTokenPrefix": { "type": "string" },
+        "deviceTokenHash": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "merchantId", "label", "environment", "publicKey", "secretKeyPrefix", "secretKeyHash", "webhookSecretPrefix", "webhookSecretHash", "deviceTokenPrefix", "deviceTokenHash", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Dynamic UPI QR payment order with strict status lifecycle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderRef": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "currency": { "type": "string" },
+        "customerNote": { "type": "string" },
+        "upiUri": { "type": "string" },
+        "status": { "type": "string", "enum": ["CREATED", "PENDING", "SUCCESS", "FAILED", "EXPIRED", "UNDER_REVIEW"] },
+        "verificationSource": { "type": "string", "enum": ["QR_ONLY", "GATEWAY_WEBHOOK", "SMS_SUPPLEMENTARY", "NOTIFICATION_LISTENER", "MANUAL_REVIEW"] },
+        "utrReference": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderRef", "amountInr", "currency", "upiUri", "status", "verificationSource", "createdAt", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Observed payment alert or verified transaction record with duplicate hash detection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderRef": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "currency": { "type": "string" },
+        "txType": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
+        "status": { "type": "string", "enum": ["CREATED", "PENDING", "SUCCESS", "FAILED", "EXPIRED", "UNDER_REVIEW"] },
+        "verificationSource": { "type": "string", "enum": ["QR_ONLY", "GATEWAY_WEBHOOK", "SMS_SUPPLEMENTARY", "NOTIFICATION_LISTENER", "MANUAL_REVIEW"] },
+        "utrReference": { "type": "string" },
+        "senderInfo": { "type": "string" },
+        "accountLastFour": { "type": "string" },
+        "messageFingerprint": { "type": "string" },
+        "bankOrApp": { "type": "string" },
+        "maskedSnippet": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amountInr", "currency", "txType", "status", "verificationSource", "messageFingerprint", "createdAt", "updatedAt"]
+    },
+    "RegisteredDevice": {
+      "title": "RegisteredDevice",
+      "description": "Linked Android device running PayVerify notification/SMS verification engine.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "androidVersion": { "type": "string" },
+        "smsPermissionGranted": { "type": "boolean" },
+        "notificationAccessGranted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "lastSyncAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "manufacturer", "model", "androidVersion", "smsPermissionGranted", "notificationAccessGranted", "status", "createdAt", "updatedAt"]
+    },
+    "WebhookEvent": {
+      "title": "WebhookEvent",
+      "description": "Outbound HMAC-SHA256 signed webhook delivery log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "orderRef": { "type": "string" },
+        "signaturePreview": { "type": "string" },
+        "deliveryStatus": { "type": "string", "enum": ["PENDING", "SENT", "FAILED", "SIMULATED"] },
+        "httpStatusCode": { "type": "integer" },
+        "responsePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "targetUrl", "signaturePreview", "deliveryStatus", "httpStatusCode", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and configuration audit log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "resourceType", "details", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "MerchantProfile" },
+      "description": "Merchant profile scoped strictly to authenticated owner UID."
+    },
+    "/users/{userId}/credentials/{credId}": {
+      "schema": { "$ref": "ApiCredential" },
+      "description": "API credential metadata and SHA-256 secret hashes."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "PaymentOrder" },
+      "description": "Dynamic UPI QR orders for merchant."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "PaymentTransaction" },
+      "description": "Observed and verified payment transactions."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "RegisteredDevice" },
+      "description": "Registered Android verification devices."
+    },
+    "/users/{userId}/webhooks/{logId}": {
+      "schema": { "$ref": "WebhookEvent" },
+      "description": "Outbound signed webhook delivery logs."
+    },
+    "/users/{userId}/auditLogs/{auditId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Immutable security audit trail."
+    }
+  }
+}

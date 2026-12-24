@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">PayVerify</string>
+    <string name="notification_listener_label">PayVerify Payment Alerts</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="tab_overview">Overview</string>
+    <string name="tab_qr">QR</string>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_integrate">Integrate</string>
+    <string name="tab_engine">Engine</string>
+</resources>

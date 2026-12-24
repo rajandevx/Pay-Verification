@@ -1,0 +1,6 @@
+{
+  "name": "PayVerify",
+  "description": "UPI payment verification, dynamic QR generation, merchant API credentials, integration code pack, and payment notification engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

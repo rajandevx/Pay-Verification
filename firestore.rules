@@ -1,0 +1,360 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isReqString(data, key, minLen, maxLen) {
+      return (key in data) && data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function isValidMerchantProfile(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'merchantId', 6, 32) &&
+        data.accountStatus in ['ACTIVE', 'PAUSED'] &&
+        data.integrationStatus in ['NOT_CONNECTED', 'KEYS_GENERATED', 'DEVICE_LINKED', 'CONNECTED'] &&
+        data.setupCompleted is bool &&
+        isOptString(data, 'businessName', 120) &&
+        isOptString(data, 'displayName', 120) &&
+        isOptString(data, 'websiteUrl', 300) &&
+        isOptString(data, 'businessEmail', 200) &&
+        isOptString(data, 'contactNumber', 32) &&
+        isOptString(data, 'upiId', 120) &&
+        isOptString(data, 'upiDisplayName', 120) &&
+        isOptString(data, 'bankName', 100) &&
+        isOptString(data, 'accountLastFour', 4) &&
+        isOptString(data, 'webhookUrl', 400) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidApiCredential(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'merchantId', 6, 32) &&
+        isReqString(data, 'label', 1, 80) &&
+        data.environment in ['LIVE', 'TEST'] &&
+        isReqString(data, 'publicKey', 12, 120) &&
+        isReqString(data, 'secretKeyPrefix', 8, 64) &&
+        isReqString(data, 'secretKeyHash', 64, 64) &&
+        isReqString(data, 'webhookSecretPrefix', 8, 64) &&
+        isReqString(data, 'webhookSecretHash', 64, 64) &&
+        isReqString(data, 'deviceTokenPrefix', 6, 64) &&
+        isReqString(data, 'deviceTokenHash', 64, 64) &&
+        data.status in ['ACTIVE', 'REVOKED'] &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidPaymentOrder(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'orderRef', 4, 64) &&
+        (data.amountInr is int || data.amountInr is float) &&
+        data.amountInr > 0 && data.amountInr <= 10000000 &&
+        data.currency == 'INR' &&
+        isOptString(data, 'customerNote', 200) &&
+        isReqString(data, 'upiUri', 10, 600) &&
+        data.status in ['CREATED', 'PENDING', 'SUCCESS', 'FAILED', 'EXPIRED', 'UNDER_REVIEW'] &&
+        data.verificationSource in ['QR_ONLY', 'GATEWAY_WEBHOOK', 'SMS_SUPPLEMENTARY', 'NOTIFICATION_LISTENER', 'MANUAL_REVIEW'] &&
+        isOptString(data, 'utrReference', 64) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidPaymentTransaction(data, userId) {
+      return data.userId == userId &&
+        isOptString(data, 'orderRef', 64) &&
+        (data.amountInr is int || data.amountInr is float) &&
+        data.amountInr > 0 && data.amountInr <= 10000000 &&
+        data.currency == 'INR' &&
+        data.txType in ['CREDIT', 'DEBIT'] &&
+        data.status in ['CREATED', 'PENDING', 'SUCCESS', 'FAILED', 'EXPIRED', 'UNDER_REVIEW'] &&
+        data.verificationSource in ['QR_ONLY', 'GATEWAY_WEBHOOK', 'SMS_SUPPLEMENTARY', 'NOTIFICATION_LISTENER', 'MANUAL_REVIEW'] &&
+        isOptString(data, 'utrReference', 64) &&
+        isOptString(data, 'senderInfo', 140) &&
+        isOptString(data, 'accountLastFour', 4) &&
+        isReqString(data, 'messageFingerprint', 32, 64) &&
+        isOptString(data, 'bankOrApp', 80) &&
+        isOptString(data, 'maskedSnippet', 240) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidRegisteredDevice(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'deviceName', 1, 100) &&
+        isReqString(data, 'manufacturer', 1, 60) &&
+        isReqString(data, 'model', 1, 80) &&
+        isReqString(data, 'androidVersion', 1, 40) &&
+        data.smsPermissionGranted is bool &&
+        data.notificationAccessGranted is bool &&
+        data.status in ['ACTIVE', 'REVOKED'] &&
+        (!('lastSyncAt' in data) || isValidTs(data.lastSyncAt)) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidWebhookEvent(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'eventType', 2, 80) &&
+        isReqString(data, 'targetUrl', 1, 400) &&
+        isOptString(data, 'orderRef', 64) &&
+        isReqString(data, 'signaturePreview', 4, 100) &&
+        data.deliveryStatus in ['PENDING', 'SENT', 'FAILED', 'SIMULATED'] &&
+        data.httpStatusCode is int &&
+        data.httpStatusCode >= 0 && data.httpStatusCode <= 599 &&
+        isOptString(data, 'responsePreview', 300) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+        isReqString(data, 'action', 2, 80) &&
+        isReqString(data, 'resourceType', 2, 60) &&
+        isOptString(data, 'resourceId', 128) &&
+        isReqString(data, 'details', 1, 400) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    // Merchant profile (owner-only PII isolation)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidMerchantProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'merchantId', 'accountStatus', 'integrationStatus', 'setupCompleted', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'merchantId', 'businessName', 'displayName', 'websiteUrl',
+          'businessEmail', 'contactNumber', 'upiId', 'upiDisplayName', 'bankName',
+          'accountLastFour', 'webhookUrl', 'accountStatus', 'integrationStatus',
+          'setupCompleted', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidMerchantProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().merchantId == existing().merchantId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'displayName', 'websiteUrl', 'businessEmail',
+          'contactNumber', 'upiId', 'upiDisplayName', 'bankName',
+          'accountLastFour', 'webhookUrl', 'accountStatus', 'integrationStatus',
+          'setupCompleted', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // API credentials (only SHA-256 hashes & masked prefixes stored)
+      match /credentials/{credId} {
+        allow get: if isOwner(userId) && isValidId(credId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(credId) &&
+          isValidApiCredential(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'merchantId', 'label', 'environment', 'publicKey',
+            'secretKeyPrefix', 'secretKeyHash', 'webhookSecretPrefix',
+            'webhookSecretHash', 'deviceTokenPrefix', 'deviceTokenHash',
+            'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'merchantId', 'label', 'environment', 'publicKey',
+            'secretKeyPrefix', 'secretKeyHash', 'webhookSecretPrefix',
+            'webhookSecretHash', 'deviceTokenPrefix', 'deviceTokenHash',
+            'status', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId) &&
+          isValidId(credId) &&
+          isValidApiCredential(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().merchantId == existing().merchantId &&
+          incoming().publicKey == existing().publicKey &&
+          incoming().secretKeyHash == existing().secretKeyHash &&
+          incoming().webhookSecretHash == existing().webhookSecretHash &&
+          incoming().deviceTokenHash == existing().deviceTokenHash &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status == 'ACTIVE' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Dynamic UPI QR Orders with terminal state lock on SUCCESS
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(orderId) &&
+          isValidPaymentOrder(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'orderRef', 'amountInr', 'currency', 'upiUri',
+            'status', 'verificationSource', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'orderRef', 'amountInr', 'currency', 'customerNote',
+            'upiUri', 'status', 'verificationSource', 'utrReference',
+            'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId) &&
+          isValidId(orderId) &&
+          isValidPaymentOrder(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().orderRef == existing().orderRef &&
+          incoming().amountInr == existing().amountInr &&
+          incoming().currency == existing().currency &&
+          incoming().upiUri == existing().upiUri &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status != 'SUCCESS' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'verificationSource', 'utrReference', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(orderId) && existing().status != 'SUCCESS';
+      }
+
+      // Transactions (immutable audit ledger except safe status review update)
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(txId) &&
+          isValidPaymentTransaction(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'amountInr', 'currency', 'txType', 'status',
+            'verificationSource', 'messageFingerprint', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'orderRef', 'amountInr', 'currency', 'txType', 'status',
+            'verificationSource', 'utrReference', 'senderInfo', 'accountLastFour',
+            'messageFingerprint', 'bankOrApp', 'maskedSnippet', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId) &&
+          isValidId(txId) &&
+          isValidPaymentTransaction(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().amountInr == existing().amountInr &&
+          incoming().txType == existing().txType &&
+          incoming().messageFingerprint == existing().messageFingerprint &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status != 'SUCCESS' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'orderRef', 'verificationSource', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // Registered Android devices
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(deviceId) &&
+          isValidRegisteredDevice(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'deviceName', 'manufacturer', 'model', 'androidVersion',
+            'smsPermissionGranted', 'notificationAccessGranted', 'status',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'deviceName', 'manufacturer', 'model', 'androidVersion',
+            'smsPermissionGranted', 'notificationAccessGranted', 'status',
+            'lastSyncAt', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId) &&
+          isValidId(deviceId) &&
+          isValidRegisteredDevice(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName', 'smsPermissionGranted', 'notificationAccessGranted',
+            'status', 'lastSyncAt', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      // Outbound webhook delivery logs (append-only)
+      match /webhooks/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(logId) &&
+          isValidWebhookEvent(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'eventType', 'targetUrl', 'signaturePreview',
+            'deliveryStatus', 'httpStatusCode', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'eventType', 'targetUrl', 'orderRef', 'signaturePreview',
+            'deliveryStatus', 'httpStatusCode', 'responsePreview',
+            'createdAt', 'updatedAt'
+          ]);
+
+        allow update, delete: if false;
+      }
+
+      // Audit logs (append-only)
+      match /auditLogs/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(auditId) &&
+          isValidAuditLog(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'action', 'resourceType', 'details', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'action', 'resourceType', 'resourceId', 'details',
+            'createdAt', 'updatedAt'
+          ]);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
